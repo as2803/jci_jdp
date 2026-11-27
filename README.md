@@ -11,7 +11,7 @@ This PHP 8.1+/MySQL application is installed through the browser. See `README_XA
 - Product-linked procurement requests with quantity, required date and justification; maker-checker approve/return.
 - Office product stock balance maintenance and sales register with GST-rate calculation, stock deduction, and printable invoice preview.
 - Date/office filtered sales, procurement and stock reports with CSV export.
-- Admin account creation/edit/disable/password reset, forgot-password link, role master entry, role permissions, and audit trail.
+- Admin account creation/edit/disable/password reset, database-verified password recovery, role master entry, role permissions, and audit trail.
 
 See `docs/IMPLEMENTATION_SCOPE.md` for SRS traceability and deferred enterprise capabilities. In particular, current GST calculation does not create a statutory invoice/e-invoice, and stock balance adjustment is a starter capability rather than a controlled GRN workflow.
 
@@ -22,4 +22,4 @@ See `docs/IMPLEMENTATION_SCOPE.md` for SRS traceability and deferred enterprise 
 3. Open `http://localhost/JCI_JDP_XAMPP/setup.php`, enter first administrator details and MySQL credentials. For standard XAMPP, MySQL user is `root` with a blank password.
 4. Sign in at `http://localhost/JCI_JDP_XAMPP/`.
 
-PHP mail/SMTP must be configured in XAMPP for emailed password-reset links. If mail is not configured, an administrator can set a new password from User Management.
+Password recovery verifies the entered email against the active user database, then asks for a new password and confirmation. No reset email is sent. An administrator can also set a new password from User Management.

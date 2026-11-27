@@ -20,6 +20,6 @@ VALIDATION
 Master fields validate required values, lengths, email, Indian PAN/GSTIN/IFSC/PIN/phone formats, and numeric ranges on the server. Sales, requisitions, and report date filters also validate on submit; browser checks provide immediate feedback.
 
 PASSWORD RECOVERY
-Forgot Password sends a one-time link using PHP mail(). Configure SMTP/sendmail in XAMPP's php.ini/sendmail.ini to deliver it. If local email is not configured, an administrator can reset the user's password from User Management.
+Forgot Password checks the entered email against the active users in the database. If it matches, the page asks for a new password and confirmation; no email is sent. If you are locked out of the web portal, run `C:\xampp\php\php.exe bin/reset_admin_password.php user@example.com` from this folder in PowerShell and enter a new password when prompted. The command accepts any active user account and does not display or recover the old password.
 
 Before shared or production use, replace the five state and DPC sample names with JCI's approved office master, configure a least-privilege database account and SMTP, and complete JCI's security and business approvals. See docs/IMPLEMENTATION_SCOPE.md for SRS coverage and deferred areas.

@@ -12,7 +12,7 @@ The supplied SRS is a 22-volume enterprise specification compiled from 18 volume
 - Inventory and sales: office stock balances, sales register, customer/product, quantity, unit price, GST rate calculation and stock decrement when recording a sale. Sales open a printable invoice preview with a print action.
 - Role access: role master entry/edit, configurable view/create/edit/approve rights, role-filtered menus and dashboard cards. Requisition rows identify the approving officer and decision time.
 - Reporting: filtered sales, procurement and stock reports by date, office scope and CSV export.
-- Account recovery: user-facing one-time email reset link; administrator can also issue a new password through User Management.
+- Account recovery: user-facing database email lookup followed by a new password and confirmation; administrator can also issue a new password through User Management.
 
 ## SRS areas that remain for a later release
 
@@ -22,4 +22,4 @@ The printable sales invoice is an internal preview. Configure JCI seller identit
 
 ## Data and deployment assumptions
 
-The source SRS extract does not identify the names of the five states or provide JCI's authoritative office/vendor/product masters. Replace State 1–5 and DPC placeholders with approved records. Configure PHP mail/SMTP to deliver password reset links; without it, an administrator can reset an account from User Management. Change the initial local XAMPP root database connection to a least-privilege account before shared deployment.
+The source SRS extract does not identify the names of the five states or provide JCI's authoritative office/vendor/product masters. Replace State 1–5 and DPC placeholders with approved records. Change the initial local XAMPP root database connection to a least-privilege account before shared deployment.
