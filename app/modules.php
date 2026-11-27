@@ -1,4 +1,5 @@
 <?php
+//Arindam Sarkar
 // Extended JCI master-data, sales, reports, account administration and recovery.
 function module_scope_clause(string $alias, array &$args): string
 {
