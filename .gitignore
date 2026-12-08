@@ -1,7 +1,10 @@
 /config.php
+/jci_jdp/
 /database/20261125_multi_product_sales.sql
 /database/20261126_mobile_customer_registration.sql
 /database/jci_jdp (1).sql
 /database/jci_jdp_27_0704.sql
 /storage/*
 !/storage/.gitkeep
+/outputs/
+/vendor/phpmailer/phpmailer/get_oauth_token.php

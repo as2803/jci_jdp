@@ -1,0 +1,547 @@
+/* Common page, surface and control styles for the JCI application. */
+:root {
+    --jci-ink: #182d27;
+    --jci-muted: #52665e;
+    --jci-green: #21634f;
+    --jci-green-dark: #164b3b;
+    --jci-green-soft: #e8f3ed;
+    --jci-sidebar: #102e27;
+    --jci-gold: #ebc77e;
+    --jci-canvas: #f3f6f4;
+    --jci-surface: #fff;
+    --jci-subtle: #f7f9f8;
+    --jci-line: #dce6df;
+    --jci-control: #b9ccc1;
+    --jci-focus: #287660;
+    --jci-radius: 14px;
+    --jci-panel-gap: clamp(16px, 2vw, 24px);
+    --jci-shadow: 0 1px 2px #183c2d08, 0 8px 24px #183c2d08;
+    --jci-font: 'DM Sans', 'Segoe UI', Arial, sans-serif;
+    --jci-heading: Manrope, 'Segoe UI', Arial, sans-serif;
+    --jci-sidebar-width: 248px;
+    --jci-gutter: clamp(20px, 3vw, 48px);
+}
+
+@media screen {
+    :is(.workspace-page, .account-page, .supplier-page) {
+        background: var(--jci-canvas);
+        color: var(--jci-ink);
+        font: 14px/1.55 var(--jci-font);
+    }
+
+    :is(.workspace-page, .account-page, .supplier-page) :focus-visible {
+        outline: 2px solid var(--jci-focus);
+        outline-offset: 3px;
+    }
+
+    .workspace-skip-link {
+        position: fixed;
+        z-index: 1100;
+        top: 10px;
+        left: 12px;
+        transform: translateY(-150%);
+        background: var(--jci-surface);
+        color: var(--jci-green-dark);
+        padding: 9px 14px;
+        border-radius: 8px;
+        font-weight: 700;
+    }
+    .workspace-skip-link:focus { transform: none; }
+    .workspace-main:focus { outline: none; }
+
+    #workspace-sidebar {
+        width: var(--jci-sidebar-width);
+        padding: 24px 14px 16px;
+        background: var(--jci-sidebar);
+        color: #fff;
+        box-shadow: inset -1px 0 #ffffff14;
+    }
+    #workspace-sidebar .brand {
+        gap: 11px;
+        flex: none;
+        margin: 0 7px;
+        padding: 3px 2px;
+        border-radius: 8px;
+    }
+    #workspace-sidebar .brand i {
+        width: 39px;
+        height: 39px;
+        flex: none;
+        border-radius: 10px;
+        background: var(--jci-gold);
+        color: var(--jci-sidebar);
+        font: 700 26px/1 Georgia, serif;
+    }
+    #workspace-sidebar .brand b { color: #fff; font: 800 17px/1.25 var(--jci-heading); }
+    #workspace-sidebar .brand small {
+        margin-top: 3px;
+        color: #bbd1c6;
+        font: 500 11px/1.35 var(--jci-font);
+        letter-spacing: 0;
+    }
+    #workspace-sidebar .label {
+        margin: 25px 9px 11px;
+        padding-top: 18px;
+        border-top: 1px solid #ffffff26;
+        color: #b4c9c0;
+        font: 700 10px/1.4 var(--jci-font);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    #workspace-sidebar nav {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 2px 5px 12px 2px;
+        scrollbar-color: #739085 var(--jci-sidebar);
+    }
+    .workspace-nav-group {
+        display: grid;
+        flex: none;
+        gap: 4px;
+        margin-top: 8px;
+        padding-top: 9px;
+        border-top: 1px solid #ffffff26;
+    }
+    .workspace-nav-heading {
+        margin: 0 8px 2px;
+        color: #b4c9c0;
+        font: 700 10px/1.4 var(--jci-font);
+        letter-spacing: .1em;
+        text-transform: uppercase;
+    }
+
+    #workspace-sidebar nav a {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        color: #e1ede7;
+        font: 600 13px/1.35 var(--jci-font);
+        text-align: start;
+    }
+    #workspace-sidebar nav a:hover { background: #ffffff14; color: #fff; }
+    #workspace-sidebar nav a.active {
+        background: #285345;
+        box-shadow: inset 3px 0 var(--jci-gold);
+        color: #fff;
+    }
+    #workspace-sidebar :focus-visible { outline-color: var(--jci-gold); }
+    #workspace-sidebar nav a:focus-visible { outline-offset: -2px; }
+    .workspace-nav-icon { width: 18px; flex: none; color: #a8ccbc; font-size: 15px; text-align: center; }
+    #workspace-sidebar nav a.active .workspace-nav-icon { color: var(--jci-gold); }
+    #workspace-sidebar .secure {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        padding: 13px 7px 0;
+        border-color: #ffffff26;
+        color: #dfebe4;
+        font: 600 11px/1.45 var(--jci-font);
+        letter-spacing: 0;
+    }
+    #workspace-sidebar .secure small { display: block; margin: 2px 0 0; color: #b4c9c0; font-size: 10px; }
+    .workspace-status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #8ad2ac; }
+
+    .workspace-main { min-width: 0; margin-left: var(--jci-sidebar-width); }
+    .workspace-topbar {
+        position: sticky;
+        z-index: 20;
+        top: 0;
+        gap: 14px;
+        min-height: 62px;
+        height: auto;
+        padding: 8px var(--jci-gutter);
+        border-color: var(--jci-line);
+        background: var(--jci-surface);
+        color: var(--jci-muted);
+        font: 13px/1.4 var(--jci-font);
+    }
+    .workspace-location { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .workspace-location a { flex: none; color: var(--jci-green-dark); font-weight: 800; text-decoration: none; }
+    .workspace-location a:hover { text-decoration: underline; }
+    .workspace-location span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .workspace-account { position: relative; flex: none; margin-left: auto; }
+    .workspace-account summary {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 42px;
+        padding: 4px 8px 4px 4px;
+        border-radius: 9px;
+        list-style: none;
+        cursor: pointer;
+    }
+    .workspace-account summary::-webkit-details-marker { display: none; }
+    .workspace-account summary::after { content: '⌄'; color: var(--jci-muted); font-size: 15px; }
+    .workspace-account summary:hover, .workspace-account[open] summary { background: var(--jci-subtle); }
+    .workspace-avatar {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        flex: none;
+        place-items: center;
+        border-radius: 9px;
+        background: var(--jci-green-soft);
+        color: var(--jci-green-dark);
+        font-weight: 800;
+    }
+    .workspace-account-name { min-width: 0; max-width: min(245px, 25vw); }
+    .workspace-account strong, .workspace-account small { display: block; overflow-wrap: anywhere; }
+    .workspace-account strong { color: var(--jci-ink); font-size: 13px; }
+    .workspace-account small { color: var(--jci-muted); font-size: 11px; }
+    .workspace-account-menu {
+        position: absolute;
+        top: calc(100% + 7px);
+        right: 0;
+        width: min(254px, 80vw);
+        padding: 6px;
+        border: 1px solid var(--jci-line);
+        border-radius: 11px;
+        background: var(--jci-surface);
+        box-shadow: 0 12px 36px #183c2d26;
+    }
+    .workspace-account-context { padding: 8px 10px 11px; border-bottom: 1px solid var(--jci-line); }
+    .workspace-account-menu :is(a, button) {
+        display: block;
+        width: 100%;
+        padding: 9px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--jci-green-dark);
+        font: 700 13px/1.4 var(--jci-font);
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .workspace-account-menu :is(a, button):hover { background: var(--jci-green-soft); }
+
+    .workspace-content {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        margin: 0 auto;
+        padding: 25px var(--jci-gutter) 40px;
+    }
+    .workspace-title {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 0 0 22px;
+        padding-bottom: 17px;
+        border-bottom: 1px solid var(--jci-line);
+    }
+    .workspace-title .title-heading { align-items: flex-start; flex-direction: column; gap: 9px; }
+    .workspace-title .page-back-link { min-height: 40px; }
+    .workspace-content .procurement-shortcuts:not(:has(> *)) { display: none; }
+    .workspace-title h1 {
+        margin: 0;
+        color: var(--jci-ink);
+        font: 800 clamp(26px, 2.4vw, 36px)/1.2 var(--jci-heading);
+        letter-spacing: -.035em;
+        overflow-wrap: anywhere;
+    }
+    .workspace-main > footer {
+        padding: 15px var(--jci-gutter);
+        border-color: var(--jci-line);
+        color: var(--jci-muted);
+        font: 600 11px/1.4 var(--jci-font);
+        letter-spacing: .04em;
+    }
+}
+
+
+@media screen {
+    :is(.workspace-content, .supplier-content) :is(.card, .invoice-paper, .notes > div, .metrics article, .sales-history-metrics article) {
+        min-width: 0;
+        border-color: var(--jci-line);
+        border-radius: var(--jci-radius);
+        box-shadow: var(--jci-shadow);
+    }
+    :is(.workspace-content, .supplier-content) :is(.section h3, .card > h3, .sale-entry-heading h3, .sales-history-heading h3) {
+        color: var(--jci-ink);
+        font: 800 17px/1.35 var(--jci-heading);
+    }
+    :is(.workspace-content, .supplier-content) :is(.section p, .card > p, .empty, .notes p, .formcard label > small) {
+        color: var(--jci-muted);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .workspace-content :is(.hero, .sales-entry-hero, .sales-history-hero),
+    .supplier-content .hero {
+        min-width: 0;
+        border-radius: var(--jci-radius);
+        border-color: transparent;
+        background: linear-gradient(112deg, #153a30, #21634f);
+        color: #fff;
+        box-shadow: var(--jci-shadow);
+    }
+    :is(.workspace-content, .supplier-content) :is(.hero, .sales-entry-hero, .sales-history-hero) :is(p, small) {
+        color: #dcebe3;
+    }
+    :is(.workspace-content, .supplier-content) :is(.hero, .sales-entry-hero, .sales-history-hero) p {
+        font-size: 14px;
+        line-height: 1.55;
+    }
+    .workspace-content .dashboard-hero { min-height: 0; }
+    .workspace-content .dashboard-hero h2 { font: 800 clamp(24px, 2.4vw, 34px)/1.18 var(--jci-heading); }
+    .workspace-content .dashboard-hero > strong { display: none; }
+    .workspace-content .dashboard-actions a { min-height: 38px; font-size: 13px; }
+    .workspace-content .dashboard-date { color: #dcebe3; font-size: 12px; }
+    .workspace-content :is(.metrics, .sales-history-metrics) article :is(small, span) {
+        color: var(--jci-muted);
+        font-size: 12px;
+        line-height: 1.4;
+    }
+    .workspace-content :is(.metrics, .sales-history-metrics) article b { color: var(--jci-ink); overflow-wrap: anywhere; }
+
+    :is(.workspace-content, .supplier-content) .scroll { max-width: 100%; }
+    :is(.workspace-content, .supplier-content) th {
+        padding: 12px 14px;
+        background: var(--jci-subtle);
+        color: var(--jci-muted);
+        border-bottom-color: var(--jci-line);
+        font: 800 11px/1.35 var(--jci-font);
+        letter-spacing: .045em;
+        text-align: start;
+    }
+    :is(.workspace-content, .supplier-content) td {
+        padding: 12px 14px;
+        color: var(--jci-ink);
+        border-bottom-color: #e9efeb;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+    :is(.workspace-content, .supplier-content) td b { color: var(--jci-ink); font-size: 13px; }
+    :is(.workspace-content, .supplier-content) td small { color: var(--jci-muted); font-size: 11px; }
+    :is(.workspace-content, .supplier-content) tbody tr:hover > td { background: #f4f9f6; }
+    :is(.workspace-content, .supplier-content) td a:not(.btn) { color: var(--jci-green-dark); font-weight: 700; }
+    .workspace-content td em { padding: 4px 8px; border-radius: 5px; font-size: 11px; line-height: 1.4; }
+    .workspace-content .pending { color: #76500a; }
+    .workspace-content .approved { color: #245d40; }
+    .workspace-content .rejected { color: #942f2d; }
+
+    :is(.workspace-content, .supplier-content, .account-page) :is(.formcard label, .compact-form label, .reportform label, .login label),
+    .account-page .installer label {
+        color: var(--jci-ink);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+    :is(.workspace-content, .supplier-content, .account-page)
+        :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+        max-width: 100%;
+        border-color: var(--jci-control);
+        border-radius: 8px;
+        color: var(--jci-ink);
+        font: 400 14px/1.4 var(--jci-font);
+    }
+    :is(.workspace-content, .supplier-content, .account-page)
+        :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select) {
+        min-height: 40px;
+    }
+    :is(.workspace-content, .supplier-content, .account-page) :is(input, textarea)::placeholder { color: var(--jci-muted); }
+    :is(.workspace-content, .supplier-content, .account-page) :is(input, select, textarea):focus-visible {
+        border-color: var(--jci-focus);
+        outline: 2px solid var(--jci-focus);
+        outline-offset: 1px;
+        box-shadow: none;
+    }
+    :is(.workspace-content, .supplier-content, .account-page) :is(input[readonly], textarea[readonly]) { background: var(--jci-subtle); }
+    :is(.workspace-content, .supplier-content, .account-page) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--jci-green-dark); }
+
+    :is(.workspace-content, .supplier-content, .account-page) .btn {
+        padding: 9px 13px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: var(--jci-green);
+        color: #fff;
+        font: 700 13px/1.4 var(--jci-font);
+        text-decoration: none;
+    }
+    :is(.workspace-content, .supplier-content, .account-page) .btn:hover { background: var(--jci-green-dark); }
+    :is(.workspace-content, .supplier-content, .account-page) .btn-light,
+    .workspace-content :is(.page-back-link, .procurement-shortcuts a) {
+        border: 1px solid var(--jci-control);
+        background: var(--jci-surface);
+        color: var(--jci-green-dark);
+        font-size: 13px;
+    }
+    :is(.workspace-content, .supplier-content, .account-page) .btn-light:hover,
+    .workspace-content :is(.page-back-link, .procurement-shortcuts a):hover { background: var(--jci-green-soft); }
+    .workspace-content :is(.btn.active, .pagination a.active) { background: var(--jci-green-dark); color: #fff; }
+    :is(.workspace-content, .supplier-content, .account-page) .btn:disabled {
+        border-color: var(--jci-line);
+        background: var(--jci-subtle);
+        color: var(--jci-muted);
+        cursor: not-allowed;
+    }
+    :is(.workspace-content, .supplier-content) .actions {
+        flex-wrap: wrap;
+        border-color: var(--jci-line);
+    }
+    :is(.workspace-content, .supplier-content, .account-page) .notice {
+        margin: 0 0 16px;
+        padding: 11px 14px;
+        border: 1px solid #c8d9d0;
+        border-radius: 9px;
+        background: var(--jci-green-soft);
+        color: #234f3d;
+        font-size: 13px;
+    }
+    :is(.workspace-content, .supplier-content, .account-page) .notice.error {
+        border-color: #edc7c4;
+        background: #fff1f0;
+        color: #872d2b;
+    }
+
+    .account-page .auth {
+        padding: clamp(14px, 4vw, 44px);
+        background: radial-gradient(ellipse at 12% 10%, #dfeee5, transparent 62%), var(--jci-canvas);
+    }
+    .account-page .login-shell, .account-page .installer { border-color: var(--jci-line); box-shadow: var(--jci-shadow); }
+    .account-page .auth .login-brand {
+        background: linear-gradient(146deg, var(--jci-sidebar), var(--jci-green));
+    }
+    .account-page .login-brand-mark { background: var(--jci-gold); }
+    .account-page .login h1, .account-page .installer h1 { color: var(--jci-ink); }
+    .account-page :is(.login p, .login-authorization, .password-rules, .installer .help) { color: var(--jci-muted); }
+    .account-page .login .login-eyebrow { color: var(--jci-green-dark); }
+    .account-page .auth > .notice {
+        grid-row: 1;
+        align-self: end;
+        position: static;
+        transform: none;
+    }
+    .account-page .installer { width: min(650px, 100%); margin: 0 auto; padding: clamp(18px, 4vw, 32px); }
+    .account-page .installer .eyebrow { color: var(--jci-green-dark); font-size: 11px; font-weight: 800; }
+
+    .supplier-content {
+        width: min(920px, 100%);
+        min-height: auto;
+        margin: clamp(14px, 4vw, 56px) auto;
+        padding: 0 var(--jci-gutter);
+    }
+    .supplier-content .hero { margin-bottom: 16px; }
+    .supplier-content .hero h1 { margin: 8px 0; font: 800 clamp(23px, 3vw, 33px)/1.25 var(--jci-heading); }
+    .supplier-content .formcard { max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .supplier-content .formcard .wide { grid-column: 1 / -1; }
+    .supplier-content .supplier-result { padding: clamp(18px, 4vw, 34px); }
+
+    @media (min-width: 761px) and (max-width: 1100px) {
+        :root { --jci-sidebar-width: 218px; }
+    }
+    @media (max-width: 760px) {
+        .workspace-main { margin-left: 0; }
+        #workspace-sidebar {
+            width: min(300px, 88vw);
+            height: 100dvh;
+            visibility: hidden;
+            transform: translateX(-105%);
+            transition: transform .2s ease, visibility .2s;
+        }
+        body.sidebar-open #workspace-sidebar { visibility: visible; transform: translateX(0); }
+        body.sidebar-open .sidebar-backdrop { display: block; opacity: 1; pointer-events: auto; }
+        body.sidebar-open { overflow: hidden; }
+        .workspace-topbar .sidebar-toggle {
+            display: inline-grid;
+            width: 42px;
+            height: 42px;
+            flex: none;
+            place-items: center;
+            margin: 0;
+            border-color: var(--jci-control);
+            border-radius: 9px;
+            color: var(--jci-green-dark);
+        }
+        .workspace-account-name { display: none; }
+        .workspace-content { padding-top: 20px; }
+        .workspace-content .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .workspace-content :is(.compact-form, .reportform) > label { min-width: 0; }
+    }
+    @media (max-width: 520px) {
+        :root { --jci-gutter: 14px; }
+        .workspace-topbar { gap: 9px; }
+        .workspace-location { gap: 5px; font-size: 12px; }
+        .workspace-title { margin-bottom: 16px; }
+        .workspace-content .section { flex-wrap: wrap; gap: 10px; }
+        .workspace-content .formcard form:not(.inline) { min-width: 0; }
+        .supplier-content .formcard { grid-template-columns: minmax(0, 1fr); }
+        .supplier-content .formcard .wide { grid-column: auto; }
+        :is(.workspace-content, .supplier-content, .account-page)
+            :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+            font-size: 16px;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #workspace-sidebar, .sidebar-backdrop { transition: none; }
+    }
+}
+
+
+@media screen {
+    .workspace-content .hero { min-height: 0; }
+    .workspace-content :is(.hero, .sales-entry-hero, .sales-history-hero) h2 {
+        font-family: var(--jci-heading);
+    }
+    .workspace-content :is(.metrics, .sales-history-metrics) article b {
+        font-family: var(--jci-heading);
+        font-variant-numeric: tabular-nums;
+    }
+    .workspace-content > :is(.card, .hero, .invoice-paper) + :is(.card, .hero, .invoice-paper),
+    .workspace-content :is(.hero, .reportform) + .card {
+        margin-block-start: var(--jci-panel-gap);
+    }
+
+    .workspace-content .role-distribution-table { min-width: 760px; }
+    .workspace-content .role-distribution-table :is(th, td) {
+        vertical-align: top;
+        white-space: normal;
+    }
+    .role-distribution-table :is(th[scope="row"], td) { overflow-wrap: anywhere; }
+    .workspace-content .role-distribution-table th[scope="row"] {
+        background: transparent;
+        color: var(--jci-ink);
+        font: 700 13px/1.45 var(--jci-font);
+        letter-spacing: normal;
+    }
+    .role-distribution-table th[scope="row"] small {
+        display: block;
+        margin-top: 3px;
+        color: var(--jci-muted);
+        font-size: 11px;
+        font-weight: 500;
+    }
+    .workspace-content .role-distribution-table .role-account-count {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .workspace-content .formcard { max-width: none; }
+    .workspace-content .master-layout > .card:only-child { grid-column: 1 / -1; }
+
+    .workspace-content .formcard .delegation-request {
+        margin-top: 0;
+        padding: 0 18px 16px;
+    }
+    .delegation-request > label { min-width: 0; }
+    .delegation-request > .delegation-colleague { grid-column: 1 / -1; }
+
+    @media (min-width: 1000px) {
+        .workspace-content .formcard .delegation-request {
+            grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+        }
+        .delegation-request > .delegation-colleague { grid-column: auto; }
+    }
+    .workspace-content .reportform > form { margin-top: 0; }
+    .workspace-content .formcard form > .wide { grid-column: 1 / -1; }
+    .workspace-content .formcard form > label { align-content: start; }
+    .workspace-content .formcard form > .scroll { min-width: 0; }
+    .workspace-content .scroll table:has(thead):not(:has(thead tr > :nth-child(4))) { min-width: 0; }
+    .workspace-content .scroll table:has(thead):not(:has(thead tr > :nth-child(4))) td { white-space: normal; }
+}
