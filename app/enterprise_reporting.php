@@ -18,12 +18,19 @@ function workflow_sla_report_query(string $from, string $to, bool $scoped): arra
 {
     // Use the recorded beginning of each stage. A reopened approval starts a new cycle.
     $sources = [
-        'pr_region'=>"SELECT r.office_id,r.created_at AS entered_at,e.created_at AS completed_at
-                     FROM requisition_events e JOIN requisitions r ON r.id=e.requisition_id
-                     WHERE e.event IN ('approved_level_2','rejected_level_2')",
+        'pr_dpc'=>"SELECT r.office_id,
+                    COALESCE((SELECT MAX(s.created_at) FROM requisition_events s WHERE s.requisition_id=r.id
+                              AND s.event='reassigned' AND s.id<e.id),r.created_at) AS entered_at,e.created_at AS completed_at
+                   FROM requisition_events e JOIN requisitions r ON r.id=e.requisition_id
+                   WHERE e.event IN ('approved_level_3','rejected_level_3')",
+        'pr_region'=>"SELECT r.office_id,
+                    COALESCE((SELECT MAX(s.created_at) FROM requisition_events s WHERE s.requisition_id=r.id
+                              AND s.event IN ('approved_level_3','reassigned') AND s.id<e.id),r.created_at) AS entered_at,e.created_at AS completed_at
+                   FROM requisition_events e JOIN requisitions r ON r.id=e.requisition_id
+                   WHERE e.event IN ('approved_level_2','rejected_level_2')",
         'pr_head'=>"SELECT r.office_id,
                     COALESCE((SELECT MAX(s.created_at) FROM requisition_events s WHERE s.requisition_id=r.id
-                              AND s.event='approved_level_2' AND s.id<e.id),r.created_at) AS entered_at,e.created_at AS completed_at
+                              AND s.event IN ('approved_level_2','reassigned') AND s.id<e.id),r.created_at) AS entered_at,e.created_at AS completed_at
                    FROM requisition_events e JOIN requisitions r ON r.id=e.requisition_id
                    WHERE e.event IN ('approved_level_1','rejected_level_1')",
         'purchase_order'=>"SELECT p.office_id,

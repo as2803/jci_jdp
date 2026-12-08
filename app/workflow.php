@@ -4,14 +4,21 @@ declare(strict_types=1);
 function workflow_sources(): array
 {
     return [
+        'pr_dpc'=>['DPC requisition approval','procurement','requisitions',
+            "SELECT r.id,r.office_id,r.approver_id,r.created_by,
+                    COALESCE((SELECT MAX(e.created_at) FROM requisition_events e WHERE e.requisition_id=r.id
+                              AND e.event='reassigned'),r.created_at) AS entered_at
+             FROM requisitions r WHERE r.status='pending' AND r.approval_level=3"],
         'pr_region'=>['Regional requisition approval','procurement','requisitions',
-            "SELECT r.id,r.office_id,r.approver_id,r.created_by,r.created_at AS entered_at
+            "SELECT r.id,r.office_id,r.approver_id,r.created_by,
+                    COALESCE((SELECT MAX(e.created_at) FROM requisition_events e WHERE e.requisition_id=r.id
+                              AND e.event IN ('approved_level_3','reassigned')),r.created_at) AS entered_at
              FROM requisitions r WHERE r.status='pending' AND r.approval_level=2"],
         'pr_head'=>['Head Office requisition approval','procurement','requisitions',
             "SELECT r.id,r.office_id,r.approver_id,r.created_by,
                     COALESCE((SELECT MAX(e.created_at) FROM requisition_events e WHERE e.requisition_id=r.id
-                              AND e.event='approved_level_2'),r.created_at) AS entered_at
-             FROM requisitions r WHERE r.status='pending' AND r.approval_level<>2"],
+                              AND e.event IN ('approved_level_2','reassigned')),r.created_at) AS entered_at
+             FROM requisitions r WHERE r.status='pending' AND r.approval_level=1"],
         'purchase_order'=>['Purchase order approval','procurement','purchase-order?id=',
             "SELECT p.id,p.office_id,p.approver_id,p.created_by,
                     COALESCE((SELECT MAX(e.created_at) FROM purchase_order_events e WHERE e.purchase_order_id=p.id

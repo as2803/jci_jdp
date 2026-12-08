@@ -43,8 +43,6 @@ function save_workflow_rule(PDO $pdo, array $input): void
             throw new DomainException('The approval role requires view and approve access to this module.');
         }
         $eligibleRoles = match ($kind) {
-            'pr_region'=>['RO_MANAGER','APPROVER'],
-            'pr_head'=>['HO_MANAGER','ADMIN','APPROVER'],
             'delegation'=>['ADMIN','HO_MANAGER','RO_MANAGER','PROCUREMENT_HEAD','DIRECTOR'],
             default=>null
         };

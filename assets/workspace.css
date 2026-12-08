@@ -545,3 +545,14 @@
     .workspace-content .scroll table:has(thead):not(:has(thead tr > :nth-child(4))) { min-width: 0; }
     .workspace-content .scroll table:has(thead):not(:has(thead tr > :nth-child(4))) td { white-space: normal; }
 }
+
+#requisition-authorities {
+    border: 1px solid var(--line, #d9e0ea);
+    border-radius: 12px;
+    min-width: 0;
+    padding: 14px 16px;
+}
+#requisition-authorities legend { font-weight: 700; padding: 0 6px; }
+#requisition-authorities label[hidden] { display: none; }
+#requisition-authorities label { margin: 0 0 12px; }
+#requisition-authorities summary { cursor: pointer; font-weight: 600; }

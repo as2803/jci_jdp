@@ -47,7 +47,7 @@ function lock_procurement_rfq(PDO $pdo, int $id): array
 
 function lock_eligible_procurement_vendor(PDO $pdo, int $id): array
 {
-    $query=$pdo->prepare('SELECT id,office_id,active,blacklisted,name,email FROM vendors WHERE id=? FOR UPDATE');
+    $query=$pdo->prepare('SELECT id,office_id,active,blacklisted,name,email,gstin FROM vendors WHERE id=? FOR UPDATE');
     $query->execute([$id]);
     $vendor=$query->fetch();
     if (!$vendor || !$vendor['active'] || $vendor['blacklisted']) {
@@ -85,8 +85,8 @@ function procurement_quote_input(array $input, array $itemIds, bool $portal): ar
     $prices=$input['unit_price'] ?? [];
     $rates=$input['gst_rate'] ?? [];
     $remarks=$input['remarks'] ?? [];
-    if (!$itemIds || $reference==='' || mb_strlen($reference)>100 || !valid_iso_date($date) || $date>$today
-        || ($validUntil!=='' && (!valid_iso_date($validUntil) || $validUntil<$date))
+    if (!$itemIds || $reference==='' || mb_strlen($reference)>100 || str_contains($date,"\0") || !valid_iso_date($date) || $date>$today
+        || ($validUntil!=='' && (str_contains($validUntil,"\0") || !valid_iso_date($validUntil) || $validUntil<$date))
         || mb_strlen($terms)>500 || $delivery===false
         || ($score!=='' && (!is_numeric($score) || (float)$score<0 || (float)$score>100))
         || !is_array($prices) || !is_array($rates) || !is_array($remarks)
@@ -106,6 +106,22 @@ function procurement_quote_input(array $input, array $itemIds, bool $portal): ar
         $lines[]=[(int)$id,round((float)$price,2),round((float)$rate,2),trim($remark) ?: null];
     }
     return [[$reference,$date,$validUntil ?: null,$delivery,$terms ?: null,$score==='' ? null : (float)$score],$lines];
+}
+
+function insert_procurement_quotation(PDO $pdo,int $rfqId,int $vendorId,array $fields,array $lines,int $submittedBy): int
+{
+    $pdo->prepare('INSERT INTO supplier_quotations
+        (rfq_id,vendor_id,vendor_reference,quote_date,valid_until,delivery_days,payment_terms,evaluation_score,submitted_by)
+        VALUES(?,?,?,?,?,?,?,?,?)')->execute([$rfqId,$vendorId,...$fields,$submittedBy]);
+    $quoteId=(int)$pdo->lastInsertId();
+    $insert=$pdo->prepare('INSERT INTO supplier_quotation_items
+        (quotation_id,requisition_item_id,unit_price,gst_rate,remarks) VALUES(?,?,?,?,?)');
+    foreach ($lines as $line) { $insert->execute([$quoteId,...$line]); }
+    $pdo->prepare("UPDATE rfq_vendors SET invitation_status='responded' WHERE rfq_id=? AND vendor_id=?")
+        ->execute([$rfqId,$vendorId]);
+    $pdo->prepare('UPDATE rfq_vendor_portal_tokens SET used_at=NOW() WHERE rfq_id=? AND vendor_id=? AND used_at IS NULL')
+        ->execute([$rfqId,$vendorId]);
+    return $quoteId;
 }
 
 function save_procurement_quote(PDO $pdo, int $rfqId, int $vendorId, array $input, ?string $tokenHash=null): void
@@ -136,17 +152,7 @@ function save_procurement_quote(PDO $pdo, int $rfqId, int $vendorId, array $inpu
         $items->execute([$rfq['requisition_id']]);
         [$fields,$lines]=procurement_quote_input($input,$items->fetchAll(PDO::FETCH_COLUMN),$portal);
         $submittedBy=$portal ? (int)$rfq['created_by'] : (int)user()['id'];
-        $pdo->prepare('INSERT INTO supplier_quotations
-            (rfq_id,vendor_id,vendor_reference,quote_date,valid_until,delivery_days,payment_terms,evaluation_score,submitted_by)
-            VALUES(?,?,?,?,?,?,?,?,?)')->execute([$rfqId,$vendorId,...$fields,$submittedBy]);
-        $quoteId=(int)$pdo->lastInsertId();
-        $insert=$pdo->prepare('INSERT INTO supplier_quotation_items
-            (quotation_id,requisition_item_id,unit_price,gst_rate,remarks) VALUES(?,?,?,?,?)');
-        foreach ($lines as $line) { $insert->execute([$quoteId,...$line]); }
-        $pdo->prepare("UPDATE rfq_vendors SET invitation_status='responded' WHERE rfq_id=? AND vendor_id=?")
-            ->execute([$rfqId,$vendorId]);
-        $pdo->prepare('UPDATE rfq_vendor_portal_tokens SET used_at=NOW() WHERE rfq_id=? AND vendor_id=? AND used_at IS NULL')
-            ->execute([$rfqId,$vendorId]);
+        $quoteId=insert_procurement_quotation($pdo,$rfqId,$vendorId,$fields,$lines,$submittedBy);
 
         $details=['rfq_id'=>$rfqId,'vendor_id'=>$vendorId];
         if ($portal) {

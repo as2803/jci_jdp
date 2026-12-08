@@ -42,6 +42,21 @@ function lock_purchase_order_without_receipts(PDO $pdo, int $poId, string $expec
     }
 }
 
+function reject_procurement_rfq_form(string $message): never
+{
+    $vendorIds = is_array($_POST['vendor_ids'] ?? null) ? array_slice($_POST['vendor_ids'],0,100) : [];
+    $_SESSION['procurement_rfq_draft'] = [
+        'supplier_access'=>($_POST['supplier_access'] ?? '')==='open' ? 'open' : 'invited',
+        'rfq_type'=>is_string($_POST['rfq_type'] ?? null) ? substr($_POST['rfq_type'],0,10) : '',
+        'requisition_id'=>(int)filter_var($_POST['requisition_id'] ?? null,FILTER_VALIDATE_INT),
+        'response_due_date'=>is_string($_POST['response_due_date'] ?? null) ? substr($_POST['response_due_date'],0,10) : '',
+        'terms'=>is_string($_POST['terms'] ?? null) ? mb_substr($_POST['terms'],0,5000) : '',
+        'vendor_ids'=>array_filter(array_map(static fn($value): int => (int)filter_var($value,FILTER_VALIDATE_INT),$vendorIds)),
+    ];
+    flash($message,'error');
+    go('rfqs');
+}
+
 function handle_procurement_routes(PDO $pdo, string $path, string $method): void
 {
     $known=['rfqs','rfq-view','purchase-orders','purchase-order','procurement-reports','procurement-dashboard','procurement-settings'];
@@ -54,51 +69,65 @@ function handle_procurement_routes(PDO $pdo, string $path, string $method): void
         verify_csrf();$action=(string)($_POST['action']??'');
         if ($action==='create_rfq' && $path==='rfqs') {
             $type=$_POST['rfq_type'] ?? 'rfq';
-            if (!in_array($type,['rfq','tender'],true)) { flash('Select a valid request type.','error'); go('rfqs'); }
+            if (!in_array($type,['rfq','tender'],true)) { reject_procurement_rfq_form('Select a valid request type.'); }
             $tender=$type==='tender';
+            $supplierAccess=$_POST['supplier_access'] ?? 'invited';
+            if (!in_array($supplierAccess,['open','invited'],true)) {
+                reject_procurement_rfq_form('Choose open participation or invited suppliers only.');
+            }
+            $open=$supplierAccess==='open';
             if (!can_publish_procurement_rfq($tender)) { http_response_code(403); exit('You cannot issue this request type.'); }
-            $reqId=filter_var($_POST['requisition_id'] ?? null,FILTER_VALIDATE_INT);
+            $reqId=filter_var($_POST['requisition_id'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
             $due=$_POST['response_due_date'] ?? '';
             $terms=$_POST['terms'] ?? '';
             $vendorIds=$_POST['vendor_ids'] ?? [];
             $today=date('Y-m-d');
-            if (!$reqId || !is_string($due) || !valid_iso_date($due) || $due<$today || !is_string($terms)
-                || mb_strlen($terms)>5000 || !is_array($vendorIds) || count($vendorIds)<1 || count($vendorIds)>25) {
-                flash('Choose an approved requisition, a valid deadline and up to 25 vendors.','error');
-                go('rfqs');
+            if (!$reqId) {
+                reject_procurement_rfq_form('Select an approved requisition.');
+            }
+            if (!is_string($due) || strlen($due)!==10 || str_contains($due,"\0") || !valid_iso_date($due) || $due<$today) {
+                reject_procurement_rfq_form('Choose a quotation due date of today or later.');
+            }
+            if (!is_string($terms) || mb_strlen($terms)>5000) {
+                reject_procurement_rfq_form('Keep the terms and delivery requirements to 5,000 characters.');
+            }
+            if (!is_array($vendorIds) || (!$open && count($vendorIds)<1) || count($vendorIds)>25) {
+                reject_procurement_rfq_form($open ? 'Select up to 25 registered suppliers for direct invitations.' : 'Select between 1 and 25 eligible vendors or choose open participation.');
             }
 
             $vendors=[];
             foreach ($vendorIds as $value) {
                 $id=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-                if (!$id || isset($vendors[$id])) { flash('Select distinct valid vendors.','error'); go('rfqs'); }
+                if (!$id || isset($vendors[$id])) { reject_procurement_rfq_form('Select each eligible vendor only once.'); }
                 $vendors[$id]=$id;
             }
             sort($vendors,SORT_NUMERIC);
-            $args=[$reqId];
-            $sql="SELECT r.id,r.office_id,o.region_id FROM requisitions r JOIN offices o ON o.id=r.office_id
-                  WHERE r.id=? AND r.status='approved' AND r.receive_date IS NULL
-                    AND NOT EXISTS(SELECT 1 FROM rfqs f WHERE f.requisition_id=r.id)";
-            $sql.=workflow_scope_filter('r.office_id','o.region_id',$args);
-            $query=$pdo->prepare($sql);
-            $query->execute($args);
-            $request=$query->fetch();
-            if (!$request) { flash('Choose an approved, unreceived requisition in your scope without an RFQ or tender.','error'); go('rfqs'); }
-
             try {
                 $pdo->beginTransaction();
-                $query=$pdo->prepare("SELECT id FROM requisitions WHERE id=? AND status='approved' AND receive_date IS NULL FOR UPDATE");
-                $query->execute([$reqId]);
-                if (!$query->fetchColumn()) { throw new DomainException('The requisition is no longer available for bidding.'); }
-                foreach ($vendors as $vendorId) {
-                    $vendor=lock_eligible_procurement_vendor($pdo,$vendorId);
-                    if ($vendor['office_id']!==null && !in_array((int)$vendor['office_id'],[(int)$request['office_id'],(int)$request['region_id']],true)) {
-                        throw new DomainException('A selected vendor is outside the requisition office or region.');
-                    }
+                $args=[$reqId];
+                $sql="SELECT r.id,r.office_id,r.status,r.receive_date,o.region_id
+                      FROM requisitions r JOIN offices o ON o.id=r.office_id WHERE r.id=?";
+                $sql.=workflow_scope_filter('r.office_id','o.region_id',$args);
+                $query=$pdo->prepare($sql.' FOR UPDATE');
+                $query->execute($args);
+                $request=$query->fetch();
+                if (!$request || $request['status']!=='approved') {
+                    throw new DomainException('Select an approved requisition in your office scope.');
                 }
-                $pdo->prepare("INSERT INTO rfqs(rfq_number,requisition_id,office_id,issue_date,response_due_date,terms,status,created_by,is_tender)
-                    VALUES(?,?,?,?,?,?,'issued',?,?)")->execute(['TMP-'.bin2hex(random_bytes(8)),$reqId,$request['office_id'],
-                        $today,$due,trim($terms) ?: null,(int)user()['id'],(int)$tender]);
+                if ($request['receive_date']!==null) {
+                    throw new DomainException('This requisition has already been received and cannot be used for bidding.');
+                }
+                $query=$pdo->prepare('SELECT rfq_number FROM rfqs WHERE requisition_id=? FOR UPDATE');
+                $query->execute([$reqId]);
+                if ($existing=$query->fetchColumn()) {
+                    throw new DomainException('This requisition already has a bidding request: '.$existing.'. Open it under Issued requests.');
+                }
+                foreach ($vendors as $vendorId) {
+                    lock_eligible_procurement_vendor($pdo,$vendorId);
+                }
+                $pdo->prepare("INSERT INTO rfqs(rfq_number,requisition_id,office_id,issue_date,response_due_date,terms,status,created_by,is_tender,is_open)
+                    VALUES(?,?,?,?,?,?,'issued',?,?,?)")->execute(['TMP-'.bin2hex(random_bytes(8)),$reqId,$request['office_id'],
+                        $today,$due,trim($terms) ?: null,(int)user()['id'],(int)$tender,(int)$open]);
                 $rfqId=(int)$pdo->lastInsertId();
                 $number=($tender ? 'JDP-TND-' : 'JDP-RFQ-').str_replace('-','',$today).'-'.str_pad((string)$rfqId,5,'0',STR_PAD_LEFT);
                 $pdo->prepare('UPDATE rfqs SET rfq_number=? WHERE id=?')->execute([$number,$rfqId]);
@@ -109,28 +138,45 @@ function handle_procurement_routes(PDO $pdo, string $path, string $method): void
                     $token->execute([$rfqId,$vendorId,hash('sha256',bin2hex(random_bytes(32))),$due.' 23:59:59']);
                 }
                 audit($pdo,$tender ? 'issue_tender' : 'issue','rfq',$rfqId,['number'=>$number,'requisition_id'=>$reqId,
-                    'vendor_count'=>count($vendors),'deadline'=>$due]);
+                    'vendor_count'=>count($vendors),'deadline'=>$due,'is_open'=>$open]);
                 $pdo->commit();
-                flash(($tender ? 'Tender' : 'RFQ').' issued. Email supplier invitations from the details page.');
+                unset($_SESSION['procurement_rfq_draft']);
+                flash(($tender ? 'Tender' : 'RFQ').' issued. '.($open ? 'Share the open response link from the details page.' : 'Email supplier invitations from the details page.'));
                 go('rfq-view?id='.$rfqId);
             } catch (DomainException $error) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                flash($error->getMessage(),'error');
+                reject_procurement_rfq_form($error->getMessage());
             } catch (Throwable $error) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
                 error_log($error->getMessage());
-                flash('The request could not be issued. Check whether it already has an RFQ or tender.','error');
+                reject_procurement_rfq_form('The request could not be issued. Try again.');
             }
-            go('rfqs');
         }
 
-        if ($path==='rfq-view' && in_array($action,['send_rfq_invites','submit_quote','open_tender','award_quote'],true)) {
+        if ($path==='rfq-view' && in_array($action,['send_rfq_invites','submit_quote','open_tender','award_quote','open_supplier_access','review_public_response'],true)) {
             $rfqId=(int)($_POST['rfq_id'] ?? 0);
             $rfq=procurement_visible_rfq($pdo,$rfqId);
             if (!$rfq) { http_response_code(404); exit('Request not found in your scope.'); }
 
             try {
-                if ($action==='send_rfq_invites') {
+                if ($action==='open_supplier_access') {
+                    if (!can_publish_procurement_rfq((bool)$rfq['is_tender'])) { http_response_code(403); exit('Permission denied.'); }
+                    $pdo->beginTransaction();
+                    $locked=lock_procurement_rfq($pdo,$rfqId);
+                    if (!rfq_accepts_responses($locked,date('Y-m-d'))) {
+                        throw new DomainException('Only a request currently accepting responses can be opened to all suppliers.');
+                    }
+                    if (!$locked['is_open']) {
+                        $pdo->prepare('UPDATE rfqs SET is_open=1 WHERE id=?')->execute([$rfqId]);
+                        audit($pdo,'open_supplier_access','rfq',$rfqId);
+                    }
+                    $pdo->commit();
+                    flash('Supplier participation is open. Share the response link from this page.');
+                } elseif ($action==='review_public_response') {
+                    require_access('procurement','approve');
+                    review_public_rfq_response($pdo,$rfqId,(int)($_POST['response_id']??0),(int)($_POST['vendor_id']??0));
+                    flash('Supplier response added to the comparative statement.');
+                } elseif ($action==='send_rfq_invites') {
                     if (!can_publish_procurement_rfq((bool)$rfq['is_tender'])) { http_response_code(403); exit('Permission denied.'); }
                     $queued=queue_procurement_invitations($pdo,$rfqId,($_POST['resend_sent'] ?? '')==='1');
                     flash($queued ? "Supplier invitations queued: $queued." : 'No additional supplier invitations to queue.');
@@ -152,7 +198,8 @@ function handle_procurement_routes(PDO $pdo, string $path, string $method): void
                         flash('Quotation selected. A draft purchase order can now be created.');
                     }
                 }
-            } catch (DomainException $error) { flash($error->getMessage(),'error'); }
+            } catch (DomainException $error) {
+                if ($pdo->inTransaction()) { $pdo->rollBack(); } flash($error->getMessage(),'error'); }
             catch (Throwable $error) {
                 error_log($error->getMessage());
                 flash('The procurement action could not be completed. Reload and try again.','error');
@@ -315,9 +362,12 @@ function handle_procurement_routes(PDO $pdo, string $path, string $method): void
     }    if($path==='rfqs'){
         [$office,$region]=scope();$where='';$args=[];if($office!==null){$where=' AND f.office_id=?';$args[]=$office;}elseif($region!==null){$where=' AND (f.office_id=? OR o.region_id=?)';array_push($args,$region,$region);}
         $q=$pdo->prepare('SELECT f.*,r.title requisition_title,o.name office_name,(SELECT COUNT(*) FROM rfq_vendors iv WHERE iv.rfq_id=f.id) vendor_count,(SELECT COUNT(*) FROM supplier_quotations sq WHERE sq.rfq_id=f.id) quote_count FROM rfqs f JOIN requisitions r ON r.id=f.requisition_id JOIN offices o ON o.id=f.office_id WHERE 1=1'.$where.' ORDER BY f.created_at DESC');$q->execute($args);$rows=$q->fetchAll();
-        $sql="SELECT r.id,r.title,r.office_id,o.region_id,r.estimated_amount FROM requisitions r JOIN offices o ON o.id=r.office_id WHERE r.status='approved' AND r.receive_date IS NULL AND NOT EXISTS(SELECT 1 FROM rfqs f WHERE f.requisition_id=r.id)";$a=[];if($office!==null){$sql.=' AND r.office_id=?';$a[]=$office;}elseif($region!==null){$sql.=' AND (r.office_id=? OR o.region_id=?)';array_push($a,$region,$region);}$sql.=' ORDER BY r.created_at DESC';$q=$pdo->prepare($sql);$q->execute($a);$eligible=$q->fetchAll();
-        $vendorSql='SELECT id,name,vendor_code FROM vendors WHERE active=1 AND blacklisted=0';$vendorArgs=[];if($office!==null){$vendorSql.=' AND (office_id IS NULL OR office_id=? OR office_id=?)';$vendorArgs=[$office,$region];}elseif($region!==null){$vendorSql.=' AND (office_id IS NULL OR office_id=? OR office_id IN(SELECT id FROM offices WHERE region_id=?))';$vendorArgs=[$region,$region];}$vendorSql.=' ORDER BY name';$q=$pdo->prepare($vendorSql);$q->execute($vendorArgs);$vendors=$q->fetchAll();
-        layout('RFQs and tenders',function()use($rows,$eligible,$vendors){?><div class="procurement-shortcuts"><a href="<?=e(url('requisitions'))?>">← Requisitions</a><a href="<?=e(url('purchase-orders'))?>">Purchase orders →</a></div><div class="master-layout"><div class="card formcard"><div class="section"><div><h3>Issue an RFQ or tender</h3><p>Start from an approved requisition and invite eligible suppliers.</p></div></div><?php if(!can_publish_procurement_rfq(true)):?><p class="notice">Your role has view-only procurement access.</p><?php elseif(!$eligible):?><p class="notice">There are no approved requisitions available for a new RFQ.</p><?php elseif(!$vendors):?><p class="notice error">No active, non-blacklisted vendors are available in your scope.</p><?php else:?><form method="post" class="user-form"><input type="hidden" name="_csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="create_rfq"><label>Request type<select name="rfq_type"><?php if(can_publish_procurement_rfq(false)):?><option value="rfq">Standard RFQ</option><?php endif;?><option value="tender">Sealed tender</option></select></label><label>Approved requisition<select name="requisition_id" required><option value="">Select</option><?php foreach($eligible as $r):?><option value="<?=$r['id']?>"><?=e($r['title'])?> · <?=e($r['office_id'])?> · ₹<?=number_format((float)$r['estimated_amount'],2)?></option><?php endforeach;?></select></label><label>Quotation due date<input type="date" name="response_due_date" min="<?=e(date('Y-m-d'))?>" required></label><label class="wide">Terms and delivery requirements<textarea name="terms" maxlength="5000" rows="3"></textarea></label><fieldset class="procurement-vendor-picks"><legend>Invite vendors</legend><?php foreach($vendors as $v):?><label><input type="checkbox" name="vendor_ids[]" value="<?=$v['id']?>"> <?=e($v['name'])?> <small><?=e($v['vendor_code'])?></small></label><?php endforeach;?></fieldset><div class="actions wide"><button class="btn">Issue request</button></div></form><?php endif;?></div><div class="card"><div class="section"><div><h3>Issued requests</h3><p><?=count($rows)?> RFQs and tenders in your office scope</p></div></div><div class="scroll"><table><thead><tr><th>REQUEST</th><th>REQUISITION</th><th>OFFICE</th><th>DUE</th><th>VENDORS</th><th>QUOTES</th><th>STATUS</th><th>OPEN</th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><?=e($r['rfq_number'])?></td><td><?=e($r['requisition_title'])?></td><td><?=e($r['office_name'])?></td><td><?=e(date('d M Y',strtotime($r['response_due_date'])))?></td><td><?=$r['vendor_count']?></td><td><?=$r['quote_count']?></td><td><em class="<?=e($r['status'])?>"><?=e(strtoupper($r['status']))?></em></td><td><a href="<?=e(url('rfq-view?id='.$r['id']))?>">Details</a></td></tr><?php endforeach;if(!$rows):?><tr><td colspan="8" class="empty">No RFQs or tenders have been issued.</td></tr><?php endif;?></tbody></table></div></div></div><?php });exit;
+        $sql="SELECT r.id,r.title,r.office_id,o.name AS office_name,o.region_id,r.created_at,r.estimated_amount FROM requisitions r JOIN offices o ON o.id=r.office_id WHERE r.status='approved' AND r.receive_date IS NULL AND NOT EXISTS(SELECT 1 FROM rfqs f WHERE f.requisition_id=r.id)";$a=[];if($office!==null){$sql.=' AND r.office_id=?';$a[]=$office;}elseif($region!==null){$sql.=' AND (r.office_id=? OR o.region_id=?)';array_push($a,$region,$region);}$sql.=' ORDER BY r.created_at DESC';$q=$pdo->prepare($sql);$q->execute($a);$eligible=$q->fetchAll();
+        $vendors=$eligible ? $pdo->query('SELECT id,name,vendor_code FROM vendors
+            WHERE active=1 AND blacklisted=0 ORDER BY name')->fetchAll() : [];
+        $draft=$_SESSION['procurement_rfq_draft'] ?? [];
+        unset($_SESSION['procurement_rfq_draft']);
+        layout('RFQs and tenders',function()use($rows,$eligible,$vendors,$draft){?><div class="procurement-shortcuts"><a href="<?=e(url('requisitions'))?>">← Requisitions</a><a href="<?=e(url('purchase-orders'))?>">Purchase orders →</a></div><div class="master-layout"><?php render_procurement_rfq_form($eligible,$vendors,$draft); ?><div class="card"><div class="section"><div><h3>Issued requests</h3><p><?=count($rows)?> RFQs and tenders in your office scope</p></div></div><div class="scroll"><table><thead><tr><th>REQUEST</th><th>REQUISITION</th><th>OFFICE</th><th>DUE</th><th>VENDORS</th><th>QUOTES</th><th>STATUS</th><th>OPEN</th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><?=e($r['rfq_number'])?></td><td><?=e($r['requisition_title'])?></td><td><?=e($r['office_name'])?></td><td><?=e(date('d M Y',strtotime($r['response_due_date'])))?></td><td><?=$r['vendor_count']?></td><td><?=$r['quote_count']?></td><td><em class="<?=e($r['status'])?>"><?=e(strtoupper($r['status']))?></em></td><td><a href="<?=e(url('rfq-view?id='.$r['id']))?>">Details</a></td></tr><?php endforeach;if(!$rows):?><tr><td colspan="8" class="empty">No RFQs or tenders have been issued.</td></tr><?php endif;?></tbody></table></div></div></div><?php });exit;
     }
     if ($path==='rfq-view') {
         $rfq=procurement_visible_rfq($pdo,(int)($_GET['id'] ?? 0));

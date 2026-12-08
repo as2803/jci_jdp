@@ -327,4 +327,82 @@ function auth_layout(string $title, string $heading, string $description, callab
 }
 
 function layout($title, $fn, ?array $back = null):void{header_ui($title, $back);$fn();footer_ui();}
-function req_table($rows,$actions=false):void{$returnParams=[];if(isset($_GET['page']))$returnParams['page']=(int)$_GET['page'];if(isset($_GET['q']))$returnParams['q']=(string)$_GET['q'];?><div class="scroll"><table><thead><tr><th>Requisitions ID</th><th>OFFICE</th><th>REQUESTER</th><th>ESTIMATED VALUE</th><th>Vendor</th><th>STATUS / APPROVER</th><?php if($actions):?><th>ACTION</th><?php endif;?><th>VIEW</th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><b><?=e($r['title'])?></b><small>JDP-<?=e(date('dmy',strtotime($r['created_at'])))?>-<?=str_pad((string)$r['id'],5,'0',STR_PAD_LEFT)?></small></td><td><?=e($r['office_name'])?></td><td><?=e($r['requester'])?></td><td>₹ <?=number_format($r['estimated_amount'],2)?></td><td><?=e($r['vendor_name']??'—')?></td><td><em class="<?=e($r['status'])?>"><?=e(strtoupper($r['status']))?></em><?php if($r['status']==='pending'):?><small>Approval Level <?=e($r['approval_level']??1)?> · awaiting current approver</small><?php endif;?><?php if(!empty($r['approved_by_name'])):?><small><?=e($r['status']==='approved'?'Approved':'Returned')?> by <?=e($r['approved_by_name'])?> · <?=e($r['approved_at']?date('d M Y H:i',strtotime($r['approved_at'])):'')?></small><?php elseif($r['status']==='pending'):?><small>Awaiting <?=e($r['assigned_approver_name']??'authorized approver')?></small><?php endif;?></td><?php if($actions):?><td><?php if($r['status']==='pending'&&(empty($r['approver_id'])||(int)$r['approver_id']===(int)user()['id'])&&can_access('procurement','approve')&&can('ADMIN','HO_MANAGER','RO_MANAGER','APPROVER')&&(int)$r['created_by']!==(int)user()['id']):?><form class="inline" method="post"><input type="hidden" name="_csrf" value="<?=e(csrf())?>"><input type="hidden" name="id" value="<?=$r['id']?>"><button name="action" value="approve">Approve</button><button name="action" value="reject">Return</button></form><?php else:?>—<?php endif;?><?php if(can_access('procurement','create')):?><?php if(empty($r['receive_date'])):?><a class="btn btn-light requisition-orderrecv-link" href="<?=e(url('requisitions/receive?'.http_build_query(['id'=>$r['id']]+$returnParams)))?>">OdrRecv</a><?php else:?><button class="btn btn-light requisition-orderrecv-link" type="button" disabled title="Receipt has been saved">OdrRecv</button><?php endif;?><?php endif;?></td><?php endif;?><td><a class="btn btn-light requisition-view-link" href="<?=e(url('requisitions/view?'.http_build_query(['id'=>$r['id']]+$returnParams)))?>">View</a></td></tr><?php endforeach;if(!$rows):?><tr><td class="empty" colspan="<?=$actions?8:7?>">No matching requisitions found.</td></tr><?php endif;?></tbody></table></div><?php }
+function can_enter_requisition_receiving(array $requisition): bool
+{
+    return can_access('procurement','view') && can_access('procurement','create')
+        && ((int)$requisition['created_by']===(int)user()['id']
+            || (int)$requisition['requester_office_id']===(int)user()['office_id']);
+}
+
+function requisition_receiving_record(PDO $pdo, int $id, bool $forUpdate=false): array
+{
+    $sql = 'SELECT r.created_by,r.office_id,r.status,r.receive_date,u.office_id AS requester_office_id
+            FROM requisitions r JOIN users u ON u.id=r.created_by WHERE r.id=?';
+    $query = $pdo->prepare($sql.($forUpdate ? ' FOR UPDATE' : ''));
+    $query->execute([$id]);
+    return $query->fetch() ?: [];
+}
+
+function req_table($rows, $actions=false): void
+{
+    global $pdo;
+    $returnParams = [];
+    if (isset($_GET['page'])) {
+        $returnParams['page'] = (int)$_GET['page'];
+    }
+    if (isset($_GET['q'])) {
+        $returnParams['q'] = (string)$_GET['q'];
+    }
+    $context = $actions && can_access('procurement','approve') ? requisition_approval_context($pdo) : null;
+    $viewer = $context['people'][(int)user()['id']] ?? null;
+    $canRoute = $viewer && requisition_global_authorities($viewer);
+    ?>
+    <div class="scroll"><table>
+        <thead><tr><th>Requisitions ID</th><th>OFFICE</th><th>REQUESTER</th><th>ESTIMATED VALUE</th><th>Vendor</th>
+            <th>STATUS / APPROVER</th><?php if ($actions): ?><th>ACTION</th><?php endif; ?><th>VIEW</th></tr></thead>
+        <tbody>
+        <?php foreach ($rows as $r):
+            $pending = $r['status']==='pending';
+            $assignment = $pending && $viewer ? requisition_review_assignment($pdo,$context,$r,(int)$viewer['id']) : null;
+            $assigned = $context['people'][(int)($r['approver_id'] ?? 0)] ?? null;
+            $canReceive = $actions && $r['status']==='approved' && can_enter_requisition_receiving($r);
+            ?>
+            <tr>
+                <td><b><?=e($r['title'])?></b><small>JDP-<?=e(date('dmy',strtotime($r['created_at'])))?>-<?=str_pad((string)$r['id'],5,'0',STR_PAD_LEFT)?></small></td>
+                <td><?=e($r['office_name'])?></td>
+                <td><?=e($r['requester'])?></td>
+                <td>₹ <?=number_format($r['estimated_amount'],2)?></td>
+                <td><?=e($r['vendor_name']??'—')?></td>
+                <td><em class="<?=e($r['status'])?>"><?=e(strtoupper($r['status']))?></em>
+                    <?php if (!empty($r['approved_by_name'])): ?>
+                        <small><?=e($r['status']==='approved'?'Approved':'Returned')?> by <?=e($r['approved_by_name'])?> · <?=e($r['approved_at']?date('d M Y H:i',strtotime($r['approved_at'])):'')?></small>
+                    <?php elseif ($pending): ?>
+                        <?php if ($r['head_approver_id'] !== null || $r['regional_approver_id'] !== null): ?><small><?=e(requisition_stage((int)$r['approval_level']))?> approval</small><?php endif; ?>
+                        <small>Awaiting <?=e($assigned ? requisition_approver_label($assigned) : ($r['assigned_approver_name'] ?? 'authorized approver'))?></small>
+                    <?php endif; ?>
+                </td>
+                <?php if ($actions): ?>
+                    <td>
+                        <?php if ($assignment): ?>
+                            <?php render_requisition_decision((int)$r['id']); ?>
+                        <?php endif; ?>
+                        <?php if ($pending && $canRoute): ?>
+                            <a href="<?=e(url('requisitions/approval-route?id='.(int)$r['id']))?>">Change approval route</a>
+                        <?php elseif (!$assignment && !$canReceive): ?>—<?php endif; ?>
+                        <?php if ($canReceive): ?>
+                            <?php if ($r['receive_date']===null): ?>
+                                <a class="btn btn-light requisition-orderrecv-link" href="<?=e(url('requisitions/receive?'.http_build_query(['id'=>$r['id']]+$returnParams)))?>">Order Receiving Details</a>
+                            <?php else: ?>
+                                <button class="btn btn-light requisition-orderrecv-link" type="button" disabled title="Receipt has been saved">Order Receiving Details</button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </td>
+                <?php endif; ?>
+                <td><a class="btn btn-light requisition-view-link" href="<?=e(url('requisitions/view?'.http_build_query(['id'=>$r['id']]+$returnParams)))?>">View</a></td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if (!$rows): ?><tr><td colspan="<?=$actions?8:7?>" class="empty">No matching requisitions found.</td></tr><?php endif; ?>
+        </tbody>
+    </table></div>
+    <?php
+}

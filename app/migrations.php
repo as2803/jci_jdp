@@ -35,6 +35,11 @@ function migrate_app(PDO $pdo): void
         is_active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $designationSeed = $pdo->prepare('INSERT IGNORE INTO designations(name) VALUES(?)');
+    foreach (['JA','JI','Accountant','DPCM','Assistant Manager','Regional Manager','Deputy Manager',
+              'Manager','Senior Manager','Chief Manager','DGP','General Manager','Director (Finance)','Managing Director'] as $designation) {
+        $designationSeed->execute([$designation]);
+    }
     ensure_column($pdo, 'users', 'designation_id', 'BIGINT UNSIGNED NULL AFTER name');
     $designationFk=$pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='designation_id' AND REFERENCED_TABLE_NAME='designations'")->fetchColumn();
     if(!(int)$designationFk) $pdo->exec('ALTER TABLE users ADD CONSTRAINT fk_users_designation FOREIGN KEY(designation_id) REFERENCES designations(id)');
@@ -74,6 +79,9 @@ ensure_column($pdo, 'requisitions', 'product_id', 'BIGINT UNSIGNED NULL');
     ensure_column($pdo, 'requisitions', 'required_date', 'DATE NULL');
     ensure_column($pdo, 'requisitions', 'approver_id', 'BIGINT UNSIGNED NULL');
     ensure_column($pdo, 'requisitions', 'approval_level', 'TINYINT UNSIGNED NOT NULL DEFAULT 1');
+    ensure_column($pdo, 'requisitions', 'regional_approver_id', 'BIGINT UNSIGNED NULL');
+    ensure_column($pdo, 'requisitions', 'head_approver_id', 'BIGINT UNSIGNED NULL');
+    ensure_column($pdo, 'requisitions', 'previous_approval_rank', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0');
     ensure_column($pdo, 'requisitions', 'receive_date', 'DATE NULL');
     ensure_column($pdo, 'requisitions', 'vendor_id', 'BIGINT UNSIGNED NULL');
     ensure_column($pdo, 'requisitions', 'vendor_invoice_number', 'VARCHAR(100) NULL');
@@ -468,6 +476,7 @@ ensure_column($pdo, 'requisitions', 'product_id', 'BIGINT UNSIGNED NULL');
         FOREIGN KEY(created_by) REFERENCES users(id), INDEX(office_id,status,response_due_date)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     ensure_column($pdo,'rfqs','is_tender','BOOLEAN NOT NULL DEFAULT FALSE');
+    ensure_column($pdo,'rfqs','is_open','BOOLEAN NOT NULL DEFAULT FALSE');
     ensure_column($pdo,'rfqs','opened_at','DATETIME NULL');
     ensure_column($pdo,'rfqs','opened_by','BIGINT UNSIGNED NULL');
     $pdo->exec("CREATE TABLE IF NOT EXISTS rfq_vendors (
@@ -501,6 +510,15 @@ ensure_column($pdo, 'requisitions', 'product_id', 'BIGINT UNSIGNED NULL');
         UNIQUE KEY(quotation_id,requisition_item_id),
         FOREIGN KEY(quotation_id) REFERENCES supplier_quotations(id) ON DELETE CASCADE,
         FOREIGN KEY(requisition_item_id) REFERENCES requisition_items(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS rfq_public_responses (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, rfq_id BIGINT UNSIGNED NOT NULL,
+        supplier_name VARCHAR(150) NOT NULL, contact_email VARCHAR(190) NOT NULL,
+        gstin VARCHAR(15) NULL, vendor_reference VARCHAR(100) NOT NULL, quote_payload JSON NOT NULL,
+        quotation_id BIGINT UNSIGNED NULL, received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY(rfq_id,contact_email,vendor_reference),
+        FOREIGN KEY(rfq_id) REFERENCES rfqs(id) ON DELETE CASCADE,
+        FOREIGN KEY(quotation_id) REFERENCES supplier_quotations(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_orders (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, po_number VARCHAR(40) NOT NULL UNIQUE,
